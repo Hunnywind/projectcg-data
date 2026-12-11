@@ -108,6 +108,11 @@ td.text { white-space: normal; min-width: 200px; max-width: 340px; line-height: 
 .pip { display: inline-flex; align-items: center; gap: 5px; }
 .pip::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--pip, var(--faint)); }
 .yes { color: var(--accent); font-weight: 700; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* 공개 사이트의 그림(_img) — 표에는 작게, 자세히 보기에는 크게. */
+td.pic, th.pic { padding: 3px 6px; width: 1%; }
+.thumb { display: block; height: 56px; width: auto; max-width: 84px; object-fit: contain; border-radius: 4px; }
+.detail .art { display: block; max-width: calc(100% - 28px); max-height: 380px; margin: 12px auto 0; border-radius: 6px; flex: none; object-fit: contain; }
 .join { display: inline-flex; flex-wrap: wrap; gap: 3px; }
 .join span { background: var(--sunken); border-radius: 4px; padding: 0 5px; }
 .empty { padding: 40px 16px; color: var(--muted); text-align: center; }
@@ -321,14 +326,18 @@ function renderTabs() {
 
 function renderSimple(t, d, rows, grid) {
   document.getElementById("count").textContent = `${rows.length}/${d.rows.length}줄`;
+  // 그림이 있는 표(공개 사이트의 카드·무기·장비)는 이름 다음에 그림 칸을 세운다.
+  const pics = d.rows.some(r => r._img);
   const head = t.simple.map((s, i) =>
-    `<th class="${i === 0 ? "key" : ""}" data-c="${esc(s.label)}" scope="col">${esc(s.label)}${state.sort === s.label ? `<span class="arr">${state.dir > 0 ? "▲" : "▼"}</span>` : ""}</th>`
+    `<th class="${i === 0 ? "key" : ""}" data-c="${esc(s.label)}" scope="col">${esc(s.label)}${state.sort === s.label ? `<span class="arr">${state.dir > 0 ? "▲" : "▼"}</span>` : ""}</th>` +
+    (i === 0 && pics ? `<th class="pic" scope="col"><span class="sr">그림</span></th>` : "")
   ).join("");
   const body = rows.map(r => {
     const k = r[t.key];
     return `<tr tabindex="0" data-k="${esc(k)}" class="${state.sel === k ? "on" : ""}">` + t.simple.map((s, i) => {
       const v = simpleValue(r, s, d.columns);
-      if (i === 0) return `<td class="key plain" title="${esc(k)}">${esc(v)}</td>`;
+      if (i === 0) return `<td class="key plain" title="${esc(k)}">${esc(v)}</td>` +
+        (pics ? `<td class="pic">${r._img ? `<img class="thumb" loading="lazy" alt="" src="${esc(r._img)}">` : ""}</td>` : "");
       if (s.match || s.text) return `<td class="text">${esc(v).replace(/\n/g, "<br>")}</td>`;
       if (s.bool) return `<td>${v === "1" ? "예" : "아니오"}</td>`;
       const x = cell(s.col, v);
@@ -393,7 +402,7 @@ function renderDetail() {
     out += `<dt>${esc(c)}</dt><dd class="${BLANKISH.has(v.trim()) ? "dim" : ""}">${esc(shown) || "—"}</dd>`;
   }
   const title = t.name && r[t.name] ? r[t.name] : r[t.key];
-  box.innerHTML = `<header><div><h2>${esc(title)}</h2><div class="sub">${esc(r[t.key])}${r.asset && t.key !== "asset" ? " · " + esc(r.asset) : ""}</div></div><button class="x" id="close">닫기</button></header><dl>${out}</dl>`;
+  box.innerHTML = `<header><div><h2>${esc(title)}</h2><div class="sub">${esc(r[t.key])}${r.asset && t.key !== "asset" ? " · " + esc(r.asset) : ""}</div></div><button class="x" id="close">닫기</button></header>${r._img ? `<img class="art" alt="${esc(title)}" src="${esc(r._img)}">` : ""}<dl>${out}</dl>`;
   box.hidden = false;
 }
 
@@ -411,6 +420,7 @@ document.getElementById("grid").addEventListener("click", e => {
   const th = e.target.closest("th");
   if (th) {
     const c = th.dataset.c;
+    if (!c) return;
     state.dir = state.sort === c ? -state.dir : 1; state.sort = c; render(); return;
   }
   const tr = e.target.closest("tbody tr");
